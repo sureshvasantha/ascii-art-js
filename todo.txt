@@ -2,4 +2,4 @@ Touch polish: no tap highlight, touch-action: manipulation (no 300ms delay or do
 
 
 Dev Credits in mobile view and desktop view
-nothing_pixel_art
+make nothing_pixel_art default 

@@ -6,6 +6,7 @@ A web-based ASCII art generator built with JavaScript and p5.js. This applicatio
 
 - Convert images into ASCII art
 - Real-time image processing
+- Nothing CMF-style three-tone ASCII filter
 - Browser-based interface
 - Uses p5.js for image manipulation
 

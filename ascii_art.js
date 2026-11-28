@@ -16,6 +16,13 @@
 // reverse a string char-by-char (mirrors the original .split("").reverse().join(""))
 const rev = (s) => s.split("").reverse().join("");
 
+function nothingCmfTone(r, g, b) {
+  const luminance = r * 0.3 + g * 0.59 + b * 0.11;
+  if (luminance > 180) return 255;
+  if (luminance > 80) return 120;
+  return 0;
+}
+
 // Brightness ramps. Index 0 -> darkest pixel, last char -> brightest.
 const DENSITIES = [
   { name: "Classic", value: "Ñ@#W$9876543210?!abc;:+=-,._ " },
@@ -27,6 +34,7 @@ const DENSITIES = [
   { name: "Blocks", value: "       .:░▒▓█" },
   { name: "Blocks Reversed", value: rev(".:░▒▓█") },
   { name: "Blocks Wide", value: "  .:░▒▓█" },
+  { name: "Nothing CMF", value: " ░█", toneMap: nothingCmfTone },
 ];
 const DEFAULT_NAME = "Blocks Wide";
 
@@ -51,6 +59,7 @@ let asciiDiv;
 let viewEl;
 let hintEl;
 let currentDensity = DENSITIES[0].value;
+let currentToneMap = DENSITIES[0].toneMap || null;
 let currentName = DENSITIES[0].name;
 let currentFraming = FRAMINGS[0];
 let currentCols = 100;
@@ -322,7 +331,9 @@ function draw() {
       const sx = cropX + (sampleCol + 0.5) * cropW / cols;
       const pxx = Math.min(srcW - 1, Math.max(0, Math.floor(sx)));
       const p = (rowBase + pxx) * 4;
-      const avg = (px[p] + px[p + 1] + px[p + 2]) / 3;
+      const avg = currentToneMap
+        ? currentToneMap(px[p], px[p + 1], px[p + 2])
+        : (px[p] + px[p + 1] + px[p + 2]) / 3;
       let ci = floor(map(avg, 0, 255, 0, len));
       if (ci >= len) ci = len - 1; // brightest pixel still gets the last glyph
       row += d.charAt(ci);
@@ -374,6 +385,7 @@ function buildFilters() {
 function setDensity(name) {
   const entry = DENSITIES.find((d) => d.name === name) || DENSITIES[0];
   currentDensity = entry.value;
+  currentToneMap = entry.toneMap || null;
   currentName = entry.name;
   document.querySelectorAll(".filter-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.filter === entry.name);
