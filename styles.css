@@ -111,6 +111,34 @@ html, body {
 }
 #hint strong { color: var(--text); font-weight: 600; }
 #hint small { font-size: 0.8em; }
+#requestCameraBtn { margin-top: 8px; }
+
+#cameraControls {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.camera-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.camera-btn:hover { border-color: #555; }
+.camera-btn:focus-visible { outline: 2px solid #777; outline-offset: 2px; }
+#cameraSelect { max-width: min(240px, 72vw); }
 
 #flash {
   position: absolute;

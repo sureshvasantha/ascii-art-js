@@ -26,6 +26,11 @@
           <div id="hint">
             <strong>Waiting for camera</strong>
             <small>Allow camera access to start</small>
+            <button id="requestCameraBtn" class="camera-btn" type="button">Allow camera access</button>
+          </div>
+          <div id="cameraControls" hidden>
+            <button id="switchCameraBtn" class="camera-btn" type="button">Switch camera</button>
+            <select id="cameraSelect" class="camera-btn" aria-label="Choose camera" hidden></select>
           </div>
           <div id="toast" role="status" aria-live="polite"></div>
         </section>

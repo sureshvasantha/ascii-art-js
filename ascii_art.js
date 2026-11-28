@@ -61,6 +61,17 @@ let captureTries = 0;
 let lastGrid = [];     // last rendered rows of chars; reused for capture parity
 let measureCtx;        // offscreen 2D context used to measure the monospace font
 let started = false;
+let cameraStream = null;
+let cameraRequestId = 0;
+let cameraDevices = [];
+let currentCameraId = "";
+let currentFacingMode = "user";
+let cameraConstraints = {};
+let captureSizeTimer = null;
+let cameraFrameCanvas;
+let cameraFrameCtx;
+const isMobileCamera = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
 
 // native camera zoom (MediaStreamTrack zoom constraint) — no JS scaling
 let zoomTrack = null;
@@ -79,21 +90,21 @@ function setup() {
   asciiDiv.parent(viewEl);
   asciiDiv.id("asciiDiv");
 
-  // webcam (hidden via CSS + .hide())
-  video = createCapture(VIDEO);
-  setCaptureSize(); // size to the camera's native aspect (cropped in draw, never squished)
-  video.hide();
-
   // used both for fitting the on-screen grid and for sizing the capture canvas
   measureCtx = document.createElement("canvas").getContext("2d");
+  cameraFrameCanvas = document.createElement("canvas");
+  cameraFrameCtx = cameraFrameCanvas.getContext("2d");
 
   buildFilters();
   buildFraming();
+  wireCameraControls();
   wireCapture();
   wireZoom();
   setupPinch();
   setFraming(DEFAULT_FRAMING); // sets grid size + view shape, then fits
   setDensity(DEFAULT_NAME);    // highlights the default font + updates the label
+
+  startCamera(isMobileCamera ? { facingMode: currentFacingMode } : {});
 
   // detect native camera zoom (track.applyConstraints zoom) — no math simulation
   setTimeout(initZoom, 400);
@@ -106,16 +117,172 @@ function setup() {
     if (!started && hintEl) {
       const s = hintEl.querySelector("strong");
       const t = hintEl.querySelector("small");
-      if (s) s.textContent = "Camera not available";
-      if (t) t.textContent = "Allow camera access, then reload";
+      if (s) s.textContent = "Waiting for camera access";
+      if (t) t.textContent = "Allow access in your browser, then try again";
     }
   }, 6000);
 }
 
+function wireCameraControls() {
+  const requestBtn = document.getElementById("requestCameraBtn");
+  const switchBtn = document.getElementById("switchCameraBtn");
+  const select = document.getElementById("cameraSelect");
+  if (requestBtn) requestBtn.addEventListener("click", () => startCamera(cameraConstraints));
+  if (switchBtn) switchBtn.addEventListener("click", switchCamera);
+  if (select) {
+    select.addEventListener("change", () => {
+      currentCameraId = select.value;
+      startCamera({ deviceId: currentCameraId });
+      select.hidden = true;
+    });
+  }
+}
+
+async function startCamera(options) {
+  cameraConstraints = options;
+  const requestId = ++cameraRequestId;
+  stopCurrentCamera();
+  started = false;
+  captureW = 0;
+  captureH = 0;
+  captureTries = 0;
+  if (captureSizeTimer) clearTimeout(captureSizeTimer);
+  if (hintEl) {
+    hintEl.style.display = "flex";
+    const s = hintEl.querySelector("strong");
+    const t = hintEl.querySelector("small");
+    if (s) s.textContent = "Waiting for camera";
+    if (t) t.textContent = "Allow camera access to start";
+  }
+  const controls = document.getElementById("cameraControls");
+  if (controls) controls.hidden = true;
+  const select = document.getElementById("cameraSelect");
+  if (select) select.hidden = true;
+  const requestBtn = document.getElementById("requestCameraBtn");
+  if (requestBtn) {
+    requestBtn.disabled = true;
+    requestBtn.textContent = "Requesting camera access…";
+  }
+  zoomTrack = null;
+  zoomCapable = false;
+  zoomDetected = false;
+  zoomTries = 0;
+  setZoomDisabled(true);
+
+  const constraints = isMobileCamera
+    ? { video: { facingMode: { ideal: options.facingMode || currentFacingMode } }, audio: false }
+    : { video: true, audio: false };
+  if (options.deviceId) constraints.video = { deviceId: { exact: options.deviceId } };
+
+  const element = document.createElement("video");
+  element.setAttribute("playsinline", "");
+  element.autoplay = true;
+  element.muted = true;
+  document.body.appendChild(element);
+  video = { elt: element, width: 0, height: 0 };
+
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Camera access is not supported by this browser");
+    }
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    if (requestId !== cameraRequestId) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    cameraStream = stream;
+    element.srcObject = stream;
+    await element.play();
+    if (!element.videoWidth || !element.videoHeight) {
+      await new Promise((resolve) => element.addEventListener("loadedmetadata", resolve, { once: true }));
+    }
+    if (requestId !== cameraRequestId) return;
+    const track = stream && stream.getVideoTracks()[0];
+    const settings = track && track.getSettings ? track.getSettings() : {};
+    currentCameraId = settings.deviceId || options.deviceId || "";
+    setCaptureSize();
+    updateCameraDevices();
+    const cameraControls = document.getElementById("cameraControls");
+    const switchBtn = document.getElementById("switchCameraBtn");
+    if (cameraControls) cameraControls.hidden = false;
+    if (switchBtn) {
+      switchBtn.hidden = !isMobileCamera && cameraDevices.length < 2;
+      switchBtn.textContent = isMobileCamera
+        ? (currentFacingMode === "environment" ? "Use front camera" : "Use back camera")
+        : "Switch camera";
+    }
+  } catch (error) {
+    if (requestId !== cameraRequestId) return;
+    console.error("Could not start camera", error);
+    const s = hintEl && hintEl.querySelector("strong");
+    const t = hintEl && hintEl.querySelector("small");
+    if (s) s.textContent = error.name === "NotAllowedError" ? "Camera access needed" : "Camera not available";
+    if (t) t.textContent = "Check browser permissions, then try again";
+  } finally {
+    if (requestId === cameraRequestId) {
+      if (requestBtn) {
+        requestBtn.disabled = false;
+        requestBtn.textContent = "Try camera access again";
+      }
+    }
+  }
+}
+
+function stopCurrentCamera() {
+  const stream = cameraStream || (video && video.elt && video.elt.srcObject);
+  if (stream && typeof stream.getTracks === "function") {
+    stream.getTracks().forEach((track) => track.stop());
+  }
+  cameraStream = null;
+  if (video && typeof video.remove === "function") video.remove();
+  video = null;
+}
+
+function switchCamera() {
+  if (isMobileCamera) {
+    currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+    startCamera({ facingMode: currentFacingMode });
+    return;
+  }
+  if (cameraDevices.length < 2) {
+    toast("No other cameras found");
+    return;
+  }
+  const select = document.getElementById("cameraSelect");
+  if (select) {
+    select.hidden = !select.hidden;
+    if (!select.hidden) select.focus();
+  }
+}
+
+async function updateCameraDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  try {
+    cameraDevices = (await navigator.mediaDevices.enumerateDevices())
+      .filter((device) => device.kind === "videoinput");
+    const select = document.getElementById("cameraSelect");
+    if (select) {
+      select.innerHTML = "";
+      cameraDevices.forEach((device, index) => {
+        const option = document.createElement("option");
+        option.value = device.deviceId;
+        option.textContent = device.label || `Camera ${index + 1}`;
+        option.selected = device.deviceId === currentCameraId;
+        select.appendChild(option);
+      });
+    }
+    const switchBtn = document.getElementById("switchCameraBtn");
+    if (switchBtn) switchBtn.hidden = !isMobileCamera && cameraDevices.length < 2;
+  } catch (error) {
+    console.error("Could not list cameras", error);
+    toast("Could not list cameras");
+  }
+}
+
 function draw() {
   if (!video || video.width <= 0) return;
-  video.loadPixels();
-  if (!video.pixels || video.pixels.length === 0) return;
+  cameraFrameCtx.drawImage(video.elt, 0, 0, video.width, video.height);
+  const px = cameraFrameCtx.getImageData(0, 0, video.width, video.height).data;
 
   // capture frame is at the camera's native aspect (never squished); we
   // center-crop a region of aspect R from it and sample the ASCII grid from
@@ -132,8 +299,6 @@ function draw() {
 
   const d = currentDensity;
   const len = d.length;
-  const px = video.pixels;
-
   const grid = new Array(rows);
   let out = "";
   for (let j = 0; j < rows; j++) {
@@ -246,12 +411,18 @@ function setCaptureSize() {
   if (captureW > 0 || captureTries++ > 40) return;
   const vw = video && video.elt ? video.elt.videoWidth : 0;
   const vh = video && video.elt ? video.elt.videoHeight : 0;
-  if (vw <= 0 || vh <= 0) { setTimeout(setCaptureSize, 150); return; }
+  if (vw <= 0 || vh <= 0) {
+    captureSizeTimer = setTimeout(setCaptureSize, 150);
+    return;
+  }
   nativeAspect = vw / vh;
   const target = 30000; // ~capture pixel budget (light, well above the ~8000-cell grid)
   captureH = Math.max(48, Math.round(Math.sqrt(target / nativeAspect)));
   captureW = Math.max(48, Math.round(captureH * nativeAspect));
-  video.size(captureW, captureH);
+  video.width = captureW;
+  video.height = captureH;
+  cameraFrameCanvas.width = captureW;
+  cameraFrameCanvas.height = captureH;
 }
 
 function updateState() {
