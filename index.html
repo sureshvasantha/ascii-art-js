@@ -2,12 +2,59 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ascii Art</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>ASCII Camera</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <div id="app">
+      <header id="topbar">
+        <span id="brand">ASCII Camera</span>
+        <span id="stateLabel">4:3 · Blocks Wide</span>
+      </header>
+
+      <div id="main">
+        <section id="stage">
+          <div id="view" aria-label="ASCII webcam preview">
+            <div id="asciiDiv"></div>
+            <div id="flash" aria-hidden="true"></div>
+          </div>
+          <div id="hint">
+            <strong>Waiting for camera</strong>
+            <small>Allow camera access to start</small>
+          </div>
+          <div id="toast" role="status" aria-live="polite"></div>
+        </section>
+
+        <footer id="controls">
+          <div class="chip-group">
+            <div class="chip-label">Frame</div>
+            <div id="framing" class="chips" role="group" aria-label="Framing"></div>
+          </div>
+          <div class="chip-group">
+            <div class="chip-label">Font</div>
+            <div id="filters" class="chips" role="group" aria-label="ASCII font"></div>
+          </div>
+          <div id="shutterRow">
+            <button id="zoomOut" class="zoom-btn" type="button" disabled aria-label="Zoom out">&#8722;</button>
+            <div class="shutter-col">
+              <span id="zoomLabel">&mdash;</span>
+              <button id="captureBtn" type="button" aria-label="Capture and download PNG">
+                <span class="ring"></span>
+                <span class="dot"></span>
+              </button>
+            </div>
+            <button id="zoomIn" class="zoom-btn" type="button" disabled aria-label="Zoom in">+</button>
+          </div>
+        </footer>
+      </div>
+    </div>
+
     <script src="p5.js"></script>
-    <script src="nothing_pixel_art.js"></script>
+    <script src="ascii_art.js"></script>
   </body>
 </html>

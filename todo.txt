@@ -1,0 +1,5 @@
+Touch polish: no tap highlight, touch-action: manipulation (no 300ms delay or double-tap-zoom), no text selection on controls, overscroll-behavior: none (no pull-to-refresh bounce), and 100dvh for the dynamic mobile viewport.
+
+
+Dev Credits in mobile view and desktop view
+nothing_pixel_art

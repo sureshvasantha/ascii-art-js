@@ -1,31 +1,324 @@
-body {
-    margin: 0;
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background: black;
+:root {
+  --bg: #0a0a0a;
+  --panel: #141414;
+  --panel-2: #1b1b1b;
+  --line: #2a2a2a;
+  --text: #eaeaea;
+  --muted: #8a8a8a;
+  --accent: #ededed;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+}
+
+/* top bar */
+#topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+#brand { font-weight: 600; letter-spacing: 0.04em; }
+#stateLabel { color: var(--muted); font-size: 0.82em; white-space: nowrap; }
+
+/* main = viewfinder + controls; column on portrait, row on landscape phones */
+#main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* stage: centered, rounded ASCII view */
+#stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#view {
+  position: relative;
+  background: #000;
+  color: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 16px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+  width: fit-content;
+  max-width: 96vw;
+  overflow: hidden;
+  touch-action: none;
+}
+/* Circle framing: no padding so the disc clips the square grid exactly */
+#view.circle {
+  padding: 0;
+  border-radius: 50%;
 }
 
 #asciiDiv {
-    text-align: center;
-    background: black;
-    border-radius: 50%;
-    padding: 10px;
-    overflow: hidden;
-    line-height: 0%;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  white-space: pre;
+  color: var(--accent);
+  margin: 0;
+  letter-spacing: 0;
+  text-align: left;
+  line-height: 1;
 }
 
-.pixel {
-    margin: 2px;
-    line-height: 0%;
-    padding: 0;
-    display: inline-block; 
-    width: 5px; 
-    height: 5px; 
+/* placeholder shown across the stage until the first webcam frame */
+#hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--muted);
+  padding: 16px;
+  touch-action: none;
+}
+#hint strong { color: var(--text); font-weight: 600; }
+#hint small { font-size: 0.8em; }
+
+#flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+#flash.on { opacity: 0.85; transition-duration: 30ms; }
+
+/* controls */
+#controls {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--line);
 }
 
-/* Hide video element */
-video {
-    display: none;
+.chip-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+.chip-label {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+  max-width: 760px;
+}
+
+.filter-btn,
+.framing-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+  white-space: nowrap;
+  touch-action: manipulation;
+  user-select: none;
+}
+.filter-btn:hover,
+.framing-btn:hover { color: var(--text); border-color: #3a3a3a; }
+.filter-btn:focus-visible,
+.framing-btn:focus-visible { outline: 2px solid #555; outline-offset: 2px; }
+.filter-btn.active,
+.framing-btn.active {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+}
+
+/* shutter + zoom rocker */
+#shutterRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.shutter-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+#zoomLabel {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.zoom-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: background 120ms ease, border-color 120ms ease, transform 80ms ease, opacity 120ms ease;
+}
+.zoom-btn:hover { border-color: #3a3a3a; }
+.zoom-btn:active { transform: scale(0.92); background: #262626; }
+.zoom-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+.zoom-btn:focus-visible { outline: 2px solid #555; outline-offset: 2px; }
+
+#captureBtn {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#captureBtn .ring {
+  position: absolute;
+  inset: 0;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+#captureBtn .dot {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 120ms ease, background 120ms ease;
+}
+#captureBtn:active .dot { transform: scale(0.82); background: #cfcfcf; }
+#captureBtn:focus-visible { outline: 2px solid #777; outline-offset: 4px; border-radius: 50%; }
+
+/* toast: lives inside the stage, floats just above the controls */
+#toast {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%) translateY(8px);
+  background: var(--accent);
+  color: #000;
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+  max-width: 86%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 50;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* hide the raw webcam element */
+video { display: none; }
+
+/* kept for the pixel-art sketch alternative (nothing_pixel_art.js) */
+.pixel { margin: 2px; line-height: 0; display: inline-block; width: 5px; height: 5px; }
+
+/* ---------- compact: narrow portrait phones AND all landscape phones ---------- */
+@media (max-width: 640px), (orientation: landscape) and (max-height: 520px) {
+  #topbar { padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); }
+  #stage { padding: 12px; }
+
+  .chip-group { align-items: stretch; width: 100%; }
+  .chip-label { align-self: center; }
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    max-width: 100%;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+
+  .filter-btn, .framing-btn { font-size: 13px; padding: 9px 13px; flex: 0 0 auto; }
+  #shutterRow { gap: 14px; }
+  .zoom-btn { width: 44px; height: 44px; font-size: 20px; }
+}
+
+/* ---------- landscape phones: controls become a right-hand sidebar ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  #main { flex-direction: row; }
+  #stage {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: max(12px, env(safe-area-inset-left));
+  }
+  #controls {
+    flex: 0 0 auto;
+    width: min(44vw, 280px);
+    align-self: stretch;
+    justify-content: center;
+    gap: 14px;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    padding-right: max(14px, env(safe-area-inset-right));
+    border-top: none;
+    border-left: 1px solid var(--line);
+  }
 }
