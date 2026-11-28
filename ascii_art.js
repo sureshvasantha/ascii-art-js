@@ -18,15 +18,15 @@ const rev = (s) => s.split("").reverse().join("");
 
 // Brightness ramps. Index 0 -> darkest pixel, last char -> brightest.
 const DENSITIES = [
-  { name: "Classic",            value: "Ñ@#W$9876543210?!abc;:+=-,._ " },
-  { name: "Classic Wide",      value: "Ñ@#W$9876543210?!abc;:+=-,._          " },
-  { name: "Classic Reversed",   value: rev("Ñ@#W$9876543210?!abc;:+=-,._          ") },
+  { name: "Classic", value: "Ñ@#W$9876543210?!abc;:+=-,._ " },
+  { name: "Classic Wide", value: "Ñ@#W$9876543210?!abc;:+=-,._          " },
+  { name: "Classic Reversed", value: rev("Ñ@#W$9876543210?!abc;:+=-,._          ") },
   { name: "Classic Rev. Short", value: rev("Ñ@#W$9876543210?!abc;:+=-,._  ") },
-  { name: "Shades",             value: "       .:-i|=+%O#@" },
-  { name: "Shades Tight",       value: " .:-i|=+%O#@" },
-  { name: "Blocks",             value: "       .:░▒▓█" },
-  { name: "Blocks Reversed",    value: rev(".:░▒▓█") },
-  { name: "Blocks Wide",        value: "  .:░▒▓█" },
+  { name: "Shades", value: "       .:-i|=+%O#@" },
+  { name: "Shades Tight", value: " .:-i|=+%O#@" },
+  { name: "Blocks", value: "       .:░▒▓█" },
+  { name: "Blocks Reversed", value: rev(".:░▒▓█") },
+  { name: "Blocks Wide", value: "  .:░▒▓█" },
 ];
 const DEFAULT_NAME = "Blocks Wide";
 
@@ -36,12 +36,12 @@ const FONT_STACK = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 // Framing options. ratio = display width / height; shape is "rect" or "circle".
 // Circle uses a square (1:1) grid clipped to a disc.
 const FRAMINGS = [
-  { name: "4:3",    ratio: 4 / 3,  shape: "rect" },
-  { name: "16:9",   ratio: 16 / 9, shape: "rect" },
-  { name: "1:1",    ratio: 1,      shape: "rect" },
-  { name: "3:4",    ratio: 3 / 4,  shape: "rect" },
-  { name: "9:16",   ratio: 9 / 16, shape: "rect" },
-  { name: "Circle", ratio: 1,      shape: "circle" },
+  { name: "4:3", ratio: 4 / 3, shape: "rect" },
+  { name: "16:9", ratio: 16 / 9, shape: "rect" },
+  { name: "1:1", ratio: 1, shape: "rect" },
+  { name: "3:4", ratio: 3 / 4, shape: "rect" },
+  { name: "9:16", ratio: 9 / 16, shape: "rect" },
+  { name: "Circle", ratio: 1, shape: "circle" },
 ];
 const DEFAULT_FRAMING = "4:3";
 const TARGET_CELLS = 8000; // keeps grid density ~constant across framings
@@ -206,10 +206,15 @@ async function startCamera(options) {
     const switchBtn = document.getElementById("switchCameraBtn");
     if (cameraControls) cameraControls.hidden = false;
     if (switchBtn) {
-      switchBtn.hidden = !isMobileCamera && cameraDevices.length < 2;
-      switchBtn.textContent = isMobileCamera
+      // switchBtn.hidden = !isMobileCamera && cameraDevices.length < 2;
+      switchBtn.hidden = false;
+      const label = isMobileCamera
         ? (currentFacingMode === "environment" ? "Use front camera" : "Use back camera")
         : "Switch camera";
+      switchBtn.setAttribute("aria-label", label);
+      switchBtn.title = label;
+      const accessibleLabel = switchBtn.querySelector(".sr-only");
+      if (accessibleLabel) accessibleLabel.textContent = label;
     }
   } catch (error) {
     if (requestId !== cameraRequestId) return;
@@ -281,6 +286,11 @@ async function updateCameraDevices() {
 
 function draw() {
   if (!video || video.width <= 0) return;
+  cameraFrameCtx.setTransform(1, 0, 0, 1, 0, 0);
+  if (shouldRotateRearCamera()) {
+    cameraFrameCtx.translate(video.width, video.height);
+    cameraFrameCtx.rotate(Math.PI);
+  }
   cameraFrameCtx.drawImage(video.elt, 0, 0, video.width, video.height);
   const px = cameraFrameCtx.getImageData(0, 0, video.width, video.height).data;
 
@@ -299,6 +309,7 @@ function draw() {
 
   const d = currentDensity;
   const len = d.length;
+  const mirrorHorizontally = shouldMirrorCamera();
   const grid = new Array(rows);
   let out = "";
   for (let j = 0; j < rows; j++) {
@@ -307,8 +318,8 @@ function draw() {
     const py = Math.min(srcH - 1, Math.max(0, Math.floor(sy)));
     const rowBase = py * srcW;
     for (let i = 0; i < cols; i++) {
-      // mirror horizontally for a natural selfie preview
-      const sx = cropX + ((cols - 1 - i) + 0.5) * cropW / cols;
+      const sampleCol = mirrorHorizontally ? cols - 1 - i : i;
+      const sx = cropX + (sampleCol + 0.5) * cropW / cols;
       const pxx = Math.min(srcW - 1, Math.max(0, Math.floor(sx)));
       const p = (rowBase + pxx) * 4;
       const avg = (px[p] + px[p + 1] + px[p + 2]) / 3;
@@ -328,6 +339,20 @@ function draw() {
     if (hintEl) hintEl.style.display = "none";
     ensureZoom(); // stream is live -> detect native camera zoom
   }
+}
+
+function shouldMirrorCamera() {
+  return !isMobileCamera || currentFacingMode === "user";
+}
+
+function shouldRotateRearCamera() {
+  if (!isMobileCamera || currentFacingMode !== "environment") return false;
+  if (screen.orientation && screen.orientation.type) {
+    // Some mobile browsers leave the rear-camera frame upside down on this side.
+    return screen.orientation.type === "landscape-secondary";
+  }
+  return typeof window.orientation === "number" &&
+    (window.orientation === -90 || window.orientation === 270);
 }
 
 /* ---------- filter buttons (one per density "font") ---------- */
@@ -453,13 +478,13 @@ function initZoom() {
   zoomDetected = true;
   zoomTrack = track;
   let cap = null;
-  try { cap = track.getCapabilities && track.getCapabilities(); } catch (e) {}
+  try { cap = track.getCapabilities && track.getCapabilities(); } catch (e) { }
   if (cap && cap.zoom && cap.zoom.max > cap.zoom.min) {
     minZoom = cap.zoom.min;
     maxZoom = cap.zoom.max;
     stepZoom = cap.zoom.step || 0;
     let s = null;
-    try { s = track.getSettings && track.getSettings(); } catch (e) {}
+    try { s = track.getSettings && track.getSettings(); } catch (e) { }
     currentZoom = (s && typeof s.zoom === "number") ? s.zoom : minZoom;
     zoomCapable = true;
     setZoomDisabled(false);
@@ -505,8 +530,8 @@ function applyZoom(v) {
   updateZoomLabel();
   try {
     const p = zoomTrack.applyConstraints({ advanced: [{ zoom: nv }] });
-    if (p && p.catch) p.catch(() => {});
-  } catch (e) {}
+    if (p && p.catch) p.catch(() => { });
+  } catch (e) { }
 }
 
 function zoomStep() { return Math.max(stepZoom || 1, (maxZoom - minZoom) / 10); }
@@ -580,7 +605,7 @@ function capturePhoto() {
     c.save();
     c.beginPath();
     c.arc(canvas.width / 2, canvas.height / 2,
-          Math.min(canvas.width, canvas.height) / 2, 0, Math.PI * 2);
+      Math.min(canvas.width, canvas.height) / 2, 0, Math.PI * 2);
     c.clip();
   }
 

@@ -28,10 +28,6 @@
             <small>Allow camera access to start</small>
             <button id="requestCameraBtn" class="camera-btn" type="button">Allow camera access</button>
           </div>
-          <div id="cameraControls" hidden>
-            <button id="switchCameraBtn" class="camera-btn" type="button">Switch camera</button>
-            <select id="cameraSelect" class="camera-btn" aria-label="Choose camera" hidden></select>
-          </div>
           <div id="toast" role="status" aria-live="polite"></div>
         </section>
 
@@ -54,6 +50,13 @@
               </button>
             </div>
             <button id="zoomIn" class="zoom-btn" type="button" disabled aria-label="Zoom in">+</button>
+            <div id="cameraControls" hidden>
+              <button id="switchCameraBtn" class="camera-btn switch-camera-btn" type="button" aria-label="Switch camera" title="Switch camera">
+                <img src="assets/switch-camera.svg" alt="" aria-hidden="true" />
+                <span class="sr-only">Switch camera</span>
+              </button>
+              <select id="cameraSelect" class="camera-btn" aria-label="Choose camera" hidden></select>
+            </div>
           </div>
         </footer>
       </div>

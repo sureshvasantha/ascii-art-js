@@ -113,16 +113,6 @@ html, body {
 #hint small { font-size: 0.8em; }
 #requestCameraBtn { margin-top: 8px; }
 
-#cameraControls {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
 .camera-btn {
   appearance: none;
   border: 1px solid var(--line);
@@ -139,6 +129,34 @@ html, body {
 .camera-btn:hover { border-color: #555; }
 .camera-btn:focus-visible { outline: 2px solid #777; outline-offset: 2px; }
 #cameraSelect { max-width: min(240px, 72vw); }
+#cameraControls #cameraSelect {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+}
+.switch-camera-btn {
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  display: grid;
+  place-items: center;
+}
+.switch-camera-btn img {
+  width: 22px;
+  height: 22px;
+  filter: brightness(0) invert(1);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 #flash {
   position: absolute;
@@ -211,10 +229,19 @@ html, body {
 
 /* shutter + zoom rocker */
 #shutterRow {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 18px;
+}
+#cameraControls {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
 }
 .shutter-col {
   display: flex;
@@ -349,4 +376,9 @@ video { display: none; }
     border-top: none;
     border-left: 1px solid var(--line);
   }
+  #shutterRow {
+    gap: 8px;
+    padding-right: 48px;
+  }
+  .zoom-btn { width: 40px; height: 40px; }
 }
